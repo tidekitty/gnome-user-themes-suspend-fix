@@ -25,7 +25,7 @@ This patched `extension.js` wraps the fallback `Main.loadTheme()` calls inside `
 The included `install.sh` script checks both `/usr/share/gnome-shell/extensions/` and `~/.local/share/gnome-shell/extensions/`. If User Themes isn't installed yet, it automatically detects your system's package manager (`dnf`, `apt`, `pacman`, `zypper`, or `apk`) to install it, copies it to your local user folder (so future package updates won't overwrite the fix), backs up the original `extension.js`, and writes the patched version.
 
 ```bash
-git clone https://github.com<your-username>/gnome-user-themes-suspend-fix.git
+git clone https://github.com/tidekitty/gnome-user-themes-suspend-fix.git
 cd gnome-user-themes-suspend-fix
 chmod +x install.sh
 ./install.sh
