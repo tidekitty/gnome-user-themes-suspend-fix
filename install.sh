@@ -15,15 +15,40 @@ elif [ -d "$USER_DIR" ]; then
     echo "Found user-wide installation at $USER_DIR"
 else
     echo "Extension not found on system or user directories."
-    echo "Installing system-wide via dnf..."
-    sudo dnf install -y gnome-shell-extension-user-theme
+    echo "Detecting package manager to install system-wide..."
+
+    if command -v dnf >/dev/null 2>&1; then
+        echo "Detected dnf (Fedora/RHEL). Installing gnome-shell-extension-user-theme..."
+        sudo dnf install -y gnome-shell-extension-user-theme
+    elif command -v apt-get >/dev/null 2>&1; then
+        echo "Detected apt (Ubuntu/Debian). Installing gnome-shell-extensions..."
+        sudo apt-get update && sudo apt-get install -y gnome-shell-extensions
+    elif command -v pacman >/dev/null 2>&1; then
+        echo "Detected pacman (Arch). Installing gnome-shell-extensions..."
+        sudo pacman -S --noconfirm --needed gnome-shell-extensions
+    elif command -v zypper >/dev/null 2>&1; then
+        echo "Detected zypper (openSUSE). Installing gnome-shell-extensions-common..."
+        sudo zypper install -y gnome-shell-extensions-common
+    elif command -v apk >/dev/null 2>&1; then
+        echo "Detected apk (Alpine). Installing gnome-shell-extensions..."
+        sudo apk add gnome-shell-extensions
+    else
+        echo "Error: Could not detect a supported package manager (dnf, apt, pacman, zypper, apk)."
+        echo "Please install the GNOME User Themes extension manually and run this script again."
+        exit 1
+    fi
 fi
 
 # 2. Ensure a local user copy exists so package updates don't overwrite the patch
 if [ ! -d "$USER_DIR" ]; then
-    echo "Copying extension to local user directory ($USER_DIR)..."
-    mkdir -p "$HOME/.local/share/gnome-shell/extensions"
-    cp -r "$SYS_DIR" "$USER_DIR"
+    if [ -d "$SYS_DIR" ]; then
+        echo "Copying extension to local user directory ($USER_DIR)..."
+        mkdir -p "$HOME/.local/share/gnome-shell/extensions"
+        cp -r "$SYS_DIR" "$USER_DIR"
+    else
+        echo "Error: System extension directory ($SYS_DIR) was not found after installation."
+        exit 1
+    fi
 fi
 
 # 3. Backup the original extension.js before overwriting
