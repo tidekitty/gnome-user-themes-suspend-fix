@@ -1,23 +1,24 @@
 # gnome-user-themes-suspend-fix
 
-A patched `extension.js` and automated installer for the official GNOME **User Themes** extension (`user-theme@https://github.com`) that prevents the extension from throwing errors when locking the screen, turning off the display, or suspending the system.
+A patched `extension.js` and automated installer for the official GNOME **User Themes** extension (`user-theme@gnome-shell-extensions.gcampax.github.com`) that prevents the custom Shell theme from crashing or resetting to default when locking the screen, turning off the display, or suspending the system.
 
 ## The Bug
 
-When locking the screen, waking from suspend, or disabling the extension on newer GNOME releases, the stock User Themes extension can fail when resetting to the default stylesheet and log the following error in `journalctl`:
+When locking the screen (`Super + L`), turning off the display, or waking from suspend on newer GNOME releases, the stock User Themes extension frequently fails and logs the following error in `journalctl`:
 
 ```text
 User-Theme error Argument file may not be null
 ```
 
 ### Why it happens
-During lock, suspend, or disable transitions, the extension calls `Main.setThemeStylesheet(null)` followed immediately by `Main.loadTheme()`. When GNOME Shell re-evaluates the session mode during these state changes, calling `Main.loadTheme()` with a `null` stylesheet throws an uncaught `Argument file may not be null` exception.
+Whenever you lock your screen or suspend your system, GNOME Shell transitions into the `unlock-dialog` session mode and disables user extensions. During these transitions, the stock extension calls `Main.setThemeStylesheet()` and `Main.loadTheme()`. Because GNOME Shell resets internal theme states during lock/suspend events, calling `Main.loadTheme()` throws an uncaught `Argument file may not be null` exception and breaks the extension.
 
 ## How This Fix Works
 
-This patched `extension.js` wraps the fallback `Main.loadTheme()` calls inside `try/catch` blocks whenever `Main.setThemeStylesheet(null)` is triggered (both in `disable()` and when falling back to the default Adwaita theme in `_changeTheme()`):
-* Catches the `Argument file may not be null` exception gracefully instead of letting the extension error out.
-* Logs a clean debug message (`user-theme: skipped loadTheme...`) and allows GNOME Shell to continue without interruption.
+Instead of relying on `Main.loadTheme()`, this patched `extension.js` manages your custom stylesheet directly on GNOME's `St.ThemeContext`:
+* Loads and unloads the custom `.css` file directly via `St.ThemeContext.get_for_stage(global.stage).get_theme()`.
+* Verifies that the stylesheet `Gio.File` exists and is non-null before applying it.
+* Safely unloads the stylesheet inside a `try/catch` block when GNOME disables the extension on lock, then cleanly reloads it upon unlock without throwing errors.
 
 ## Installation
 
@@ -32,7 +33,7 @@ chmod +x install.sh
 ```
 
 ### Reload GNOME Shell
-After running the script, reload GNOME Shell to apply the patched code:
+After running the script, reload GNOME Shell so it loads the new `extension.js` into memory:
 * **Wayland:** Log out and log back in.
 * **X11:** Press `Alt + F2`, type `r`, and press `Enter`.
 
@@ -41,6 +42,6 @@ After running the script, reload GNOME Shell to apply the patched code:
 To remove the patched local override and fall back to the stock system-wide extension:
 
 ```bash
-rm -rf ~/.local/share/gnome-shell/extensions/user-theme@https://github.com
+rm -rf ~/.local/share/gnome-shell/extensions/user-theme@gnome-shell-extensions.gcampax.github.com
 ```
 *(If you originally installed User Themes from [GNOME Extensions](https://gnome.org) rather than your package manager, reinstall it from the Extensions app or website after removing the folder.)*
