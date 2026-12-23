@@ -1,6 +1,6 @@
 # gnome-user-themes-suspend-fix
 
-A patched `extension.js` and automated installer for the official GNOME **User Themes** extension (`user-theme@gnome-shell-extensions.gcampax.github.com`) that prevents the extension from throwing errors when locking the screen, turning off the display, or suspending the system on Fedora.
+A patched `extension.js` and automated installer for the official GNOME **User Themes** extension (`user-theme@https://github.com`) that prevents the extension from throwing errors when locking the screen, turning off the display, or suspending the system.
 
 ## The Bug
 
@@ -21,11 +21,11 @@ This patched `extension.js` wraps the fallback `Main.loadTheme()` calls inside `
 
 ## Installation
 
-### Automatic Install (Recommended for Fedora)
-The included `install.sh` script checks both `/usr/share/gnome-shell/extensions/` and `~/.local/share/gnome-shell/extensions/`. If User Themes isn't installed yet, it installs `gnome-shell-extension-user-theme` via `dnf`, copies it to your local user folder (so future `dnf` updates won't overwrite the fix), backs up the original `extension.js`, and writes the patched version.
+### Automatic Install (Multi-Distro)
+The included `install.sh` script checks both `/usr/share/gnome-shell/extensions/` and `~/.local/share/gnome-shell/extensions/`. If User Themes isn't installed yet, it automatically detects your system's package manager (`dnf`, `apt`, `pacman`, `zypper`, or `apk`) to install it, copies it to your local user folder (so future package updates won't overwrite the fix), backs up the original `extension.js`, and writes the patched version.
 
 ```bash
-git clone https://github.com/tidekitty/gnome-user-themes-suspend-fix.git
+git clone https://github.com<your-username>/gnome-user-themes-suspend-fix.git
 cd gnome-user-themes-suspend-fix
 chmod +x install.sh
 ./install.sh
@@ -33,7 +33,7 @@ chmod +x install.sh
 
 ### Reload GNOME Shell
 After running the script, reload GNOME Shell to apply the patched code:
-* **Wayland (default on Fedora):** Log out and log back in.
+* **Wayland:** Log out and log back in.
 * **X11:** Press `Alt + F2`, type `r`, and press `Enter`.
 
 ## Reverting to Default
@@ -41,6 +41,6 @@ After running the script, reload GNOME Shell to apply the patched code:
 To remove the patched local override and fall back to the stock system-wide extension:
 
 ```bash
-rm -rf ~/.local/share/gnome-shell/extensions/user-theme@gnome-shell-extensions.gcampax.github.com
+rm -rf ~/.local/share/gnome-shell/extensions/user-theme@https://github.com
 ```
-*(If you originally installed User Themes from [GNOME Extensions](https://gnome.org) rather than `dnf`, reinstall it from the Extensions app or website after removing the folder.)*
+*(If you originally installed User Themes from [GNOME Extensions](https://gnome.org) rather than your package manager, reinstall it from the Extensions app or website after removing the folder.)*
