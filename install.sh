@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Created by tidekitty :D
+# Created by TideKitty :D
 set -e
 
 EXT_UUID="user-theme@gnome-shell-extensions.gcampax.github.com"
@@ -68,17 +68,16 @@ cat << 'EOF' > "$USER_DIR/extension.js"
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import Gio from 'gi://Gio';
+import St from 'gi://St';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
-
-import * as Main from 'resource:///org/gnome/shell/ui/main.js';
-
 import {getThemeDirs, getModeThemeDirs} from './util.js';
 
 const SETTINGS_KEY = 'name';
 
 export default class ThemeManager extends Extension {
     enable() {
+        this._customStylesheet = null;
         this._settings = this.getSettings();
         this._settings.connectObject(`changed::${SETTINGS_KEY}`,
             this._changeTheme.bind(this), this);
@@ -88,44 +87,60 @@ export default class ThemeManager extends Extension {
     disable() {
         this._settings?.disconnectObject();
         this._settings = null;
+        this._unloadStylesheet();
+    }
 
-        Main.setThemeStylesheet(null);
+    _unloadStylesheet() {
+        if (!this._customStylesheet)
+            return;
+
         try {
-            Main.loadTheme();
+            const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+            if (theme)
+                theme.unload_stylesheet(this._customStylesheet);
         } catch (e) {
-            log(`user-theme: skipped loadTheme on disable: ${e.message}`);
+            log(`user-theme: skipped unloadStylesheet: ${e.message}`);
+        } finally {
+            this._customStylesheet = null;
         }
     }
 
     _changeTheme() {
-        let stylesheet = null;
+        this._unloadStylesheet();
+
         const themeName = this._settings.get_string(SETTINGS_KEY);
+        if (!themeName)
+            return;
 
-        if (themeName) {
-            const stylesheetPaths = getThemeDirs()
-                .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell.css`);
+        const stylesheetPaths = getThemeDirs()
+            .map(dir => `${dir}/${themeName}/gnome-shell/gnome-shell.css`);
 
-            stylesheetPaths.push(...getModeThemeDirs()
-                .map(dir => `${dir}/${themeName}.css`));
+        stylesheetPaths.push(...getModeThemeDirs()
+            .map(dir => `${dir}/${themeName}.css`));
 
-            stylesheet = stylesheetPaths.find(path => {
-                const file = Gio.file_new_for_path(path);
-                return file.query_exists(null);
-            }) ?? null;
+        const stylesheetPath = stylesheetPaths.find(path => {
+            const file = Gio.file_new_for_path(path);
+            return file.query_exists(null);
+        }) ?? null;
+
+        if (!stylesheetPath) {
+            log(`user-theme: stylesheet not found for "${themeName}"`);
+            return;
         }
 
-        if (stylesheet) {
-            log(`loading user theme: ${stylesheet}`);
-            Main.setThemeStylesheet(stylesheet);
-            Main.loadTheme();
-        } else {
-            log('loading default theme (Adwaita)');
-            Main.setThemeStylesheet(null);
-            try {
-                Main.loadTheme();
-            } catch (e) {
-                log(`user-theme: skipped loadTheme for default theme: ${e.message}`);
+        const file = Gio.File.new_for_path(stylesheetPath);
+        if (!file || !file.query_exists(null))
+            return;
+
+        try {
+            const theme = St.ThemeContext.get_for_stage(global.stage).get_theme();
+            if (theme) {
+                log(`loading user theme: ${stylesheetPath}`);
+                theme.load_stylesheet(file);
+                this._customStylesheet = file;
             }
+        } catch (e) {
+            log(`user-theme: failed to load stylesheet: ${e.message}`);
         }
     }
 }
