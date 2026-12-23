@@ -1,55 +1,46 @@
 # gnome-user-themes-suspend-fix
 
-A patched `extension.js` for the official GNOME **User Themes** extension (`user-theme@gnome-shell-extensions.gcampax.github.com`) that prevents the custom Shell theme from crashing or resetting to default when locking the screen, turning off the display, or suspending the system.
+A patched `extension.js` and automated installer for the official GNOME **User Themes** extension (`user-theme@gnome-shell-extensions.gcampax.github.com`) that prevents the extension from throwing errors when locking the screen, turning off the display, or suspending the system on Fedora.
 
 ## The Bug
 
-When waking from suspend or unlocking the screen on newer GNOME releases (such as GNOME 51.x on Fedora), the stock User Themes extension frequently fails to reload the active stylesheet and logs the following error in `journalctl`:
+When locking the screen, waking from suspend, or disabling the extension on newer GNOME releases, the stock User Themes extension can fail when resetting to the default stylesheet and log the following error in `journalctl`:
 
 ```text
 User-Theme error Argument file may not be null
 ```
 
 ### Why it happens
-During lock, display power-off, or resume events, GNOME Shell re-evaluates the session mode and triggers theme reloads while the extension's stylesheet file reference resolves to `null`. Calling `Main.loadTheme()` in this state causes the extension to throw an exception and fall back to the default Adwaita shell theme.
+During lock, suspend, or disable transitions, the extension calls `Main.setThemeStylesheet(null)` followed immediately by `Main.loadTheme()`. When GNOME Shell re-evaluates the session mode during these state changes, calling `Main.loadTheme()` with a `null` stylesheet throws an uncaught `Argument file may not be null` exception.
 
 ## How This Fix Works
 
-Instead of relying on `Main.loadTheme()`, this patched `extension.js` manages the custom stylesheet directly through `St.ThemeContext`:
-* Safely checks that the stylesheet `Gio.File` exists and is non-null before applying it.
-* Loads and unloads the custom `.css` file directly on `St.ThemeContext.get_for_stage(global.stage).get_theme()`.
-* Gracefully skips null states during lock/suspend transitions without resetting your active shell theme.
+This patched `extension.js` wraps the fallback `Main.loadTheme()` calls inside `try/catch` blocks whenever `Main.setThemeStylesheet(null)` is triggered (both in `disable()` and when falling back to the default Adwaita theme in `_changeTheme()`):
+* Catches the `Argument file may not be null` exception gracefully instead of letting the extension error out.
+* Logs a clean debug message (`user-theme: skipped loadTheme...`) and allows GNOME Shell to continue without interruption.
 
 ## Installation
 
-### 1. Ensure User Themes is installed
-Make sure you have the base User Themes extension installed either via your system package manager or [GNOME Extensions](https://gnome.org).
-
-If you installed it system-wide (e.g., via `dnf`), copy it to your local user directory first so updates don't immediately overwrite your patch:
+### Automatic Install (Recommended for Fedora)
+The included `install.sh` script checks both `/usr/share/gnome-shell/extensions/` and `~/.local/share/gnome-shell/extensions/`. If User Themes isn't installed yet, it installs `gnome-shell-extension-user-theme` via `dnf`, copies it to your local user folder (so future `dnf` updates won't overwrite the fix), backs up the original `extension.js`, and writes the patched version.
 
 ```bash
-mkdir -p ~/.local/share/gnome-shell/extensions/
-cp -r /usr/share/gnome-shell/extensions/user-theme@gnome-shell-extensions.gcampax.github.com ~/.local/share/gnome-shell/extensions/
-```
-
-### 2. Replace `extension.js`
-Clone this repository and copy the patched `extension.js` into the extension directory:
-
-```bash
-git clone https://github.com<your-username>/gnome-user-themes-suspend-fix.git
+git clone https://github.com/<your-username>/gnome-user-themes-suspend-fix.git
 cd gnome-user-themes-suspend-fix
-cp extension.js ~/.local/share/gnome-shell/extensions/user-theme@https://github.com
+chmod +x install.sh
+./install.sh
 ```
 
-### 3. Reload GNOME Shell
+### Reload GNOME Shell
+After running the script, reload GNOME Shell to apply the patched code:
 * **Wayland (default on Fedora):** Log out and log back in.
 * **X11:** Press `Alt + F2`, type `r`, and press `Enter`.
 
 ## Reverting to Default
 
-To remove the patch and restore the original extension:
+To remove the patched local override and fall back to the stock system-wide extension:
 
 ```bash
 rm -rf ~/.local/share/gnome-shell/extensions/user-theme@gnome-shell-extensions.gcampax.github.com
 ```
-*(If you originally installed it from extensions.gnome.org rather than `dnf`, reinstall it from the Extensions app or website after removing the folder.)*
+*(If you originally installed User Themes from [GNOME Extensions](https://gnome.org) rather than `dnf`, reinstall it from the Extensions app or website after removing the folder.)*
