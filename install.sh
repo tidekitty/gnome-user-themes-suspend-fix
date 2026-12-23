@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Created by tidekitty :D
 set -e
 
 EXT_UUID="user-theme@gnome-shell-extensions.gcampax.github.com"
